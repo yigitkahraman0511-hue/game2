@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Maç Simülatörü — 20 Lig (400 Takım) Dahil</title>
+<style>
+  :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{margin:0;padding:18px;background:#071128;color:#e6eef8}
+  .container{max-width:1200px;margin:0 auto}
+  h1{margin:0 0 8px;font-size:20px}
+  .flex{display:flex;gap:12px;align-items:flex-start}
+  .panel{background:#071827;padding:14px;border-radius:10px;box-shadow:0 6px 20px rgba(2,6,23,.6);flex:1}
+  label{display:block;font-size:13px;margin-bottom:6px;color:#bcd4ef}
+  input[type="text"], textarea, select{width:100%;padding:6px 8px;border-radius:6px;border:1px solid #0f2535;background:#04121a;color:#e6eef8}
+  button{background:#1f6feb;color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+  button.secondary{background:#2f3f58}
+  .small{width:120px}
+  #commentary{height:320px;overflow:auto;background:#061122;padding:10px;border-radius:8px;border:1px solid #11314a}
+  table{width:100%;border-collapse:collapse;margin-top:6px}
+  th,td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.03);text-align:center}
+  .muted{color:#8faed6;font-size:13px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .input-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .loader{display:inline-block;margin-left:8px;color:#9fb6d9;font-size:13px}
+  .import-warn{color:#ffd166;font-size:13px}
+  code{background:#061627;padding:2px 6px;border-radius:4px;color:#dbeeff}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Gerçekçi Futbol Maç Simülatörü — 20 Lig / 400 Takım Ön Yüklü</h1>
+
+  <div style="display:flex;gap:12px">
+    <div class="panel" style="flex:0.9">
+      <div style="display:flex;gap:10px;align-items:center">
+        <div style="flex:1">
+          <label>Lig seç</label>
+          <select id="leagueSelect"><option value="">-- Ligleri Seç --</option></select>
+        </div>
+        <div style="width:160px">
+          <label>Takım slotu</label>
+          <select id="slotSelect"><option value="both">Her iki takım</option><option value="home">Sadece ev</option><option value="away">Sadece deplasman</option></select>
+        </div>
+        <div style="width:260px">
+          <label>Filter (isimle ara)</label>
+          <input id="filterInput" type="text" placeholder="Arama..."/>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:8px;align-items:center">
+        <div style="flex:1">
+          <label>Takım A (Ev)</label>
+          <input id="teamAName" type="text" value="Manchester City"/>
+        </div>
+        <div style="width:120px">
+          <label>Güç</label>
+          <input id="strengthA" type="number" min="1" max="100" value="85"/>
+        </div>
+        <div style="width:140px">
+          <label>Oyuncular (ops.)</label>
+          <input id="teamAPlayers" type="text" placeholder="Haaland, De Bruyne..." />
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:8px;align-items:center">
+        <div style="flex:1">
+          <label>Takım B (Deplasman)</label>
+          <input id="teamBName" type="text" value="Real Madrid"/>
+        </div>
+        <div style="width:120px">
+          <label>Güç</label>
+          <input id="strengthB" type="number" min="1" max="100" value="83"/>
+        </div>
+        <div style="width:140px">
+          <label>Oyuncular (ops.)</label>
+          <input id="teamBPlayers" type="text" placeholder="Benzema, Modrić..." />
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+        <label style="width:120px">Ev sahibi avantajı</label>
+        <select id="homeAdv">
+          <option value="1.00">Yok</option>
+          <option value="1.06" selected>Normal (hafif)</option>
+          <option value="1.12">Orta</option>
+        </select>
+        <label style="width:120px;margin-left:10px">Seed (ops.)</label>
+        <input id="seed" class="small" type="text" placeholder="1234"/>
+        <label style="width:110px;margin-left:10px">Animasyon</label>
+        <select id="mode">
+          <option value="animate" selected>Animasyonlu</option>
+          <option value="fast">Hızlı</option>
+        </select>
+        <label style="width:120px;margin-left:10px">Hız (ms/dakika)</label>
+        <input id="speed" type="number" class="small" value="60" min="10" max="2000"/>
+      </div>
+
+      <div class="controls" style="margin-top:10px">
+        <button id="startBtn">Maçı Başlat</button>
+        <button id="resetBtn" class="secondary">Sıfırla</button>
+        <button id="reportBtn" class="secondary">Raporu İndir</button>
+        <div style="margin-left:auto" class="muted">Tüm ligler ön yüklü — seç, yerleştir, simüle et.</div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,.03);margin:10px 0"/>
+
+      <div style="display:flex;gap:10px">
+        <div style="flex:1">
+          <label>Lig & Takımlar (ön yüklü)</label>
+          <div id="leagueList" style="max-height:220px;overflow:auto;background:#041424;padding:8px;border-radius:6px"></div>
+        </div>
+        <div style="width:320px">
+          <label>Seçili Lig'deki Takımlar</label>
+          <div id="selectedTeams" style="max-height:220px;overflow:auto;background:#041424;padding:8px;border-radius:6px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- simülatör paneli -->
+    <div class="panel" style="flex:0.85">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="muted">Maç</div>
+          <div id="fixture" style="font-size:18px;font-weight:700">Manchester City vs Real Madrid</div>
+        </div>
+        <div style="font-size:28px;font-weight:700" id="scoreboard">0 - 0</div>
+        <div style="text-align:right">
+          <div class="muted">Zaman</div>
+          <div id="clock">0'</div>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,.03);margin:10px 0"/>
+
+      <div style="display:flex;gap:10px">
+        <div style="flex:1">
+          <div class="muted">Canlı Anlatım</div>
+          <div id="commentary" aria-live="polite"></div>
+        </div>
+        <div style="width:300px">
+          <div class="muted">İstatistiklar</div>
+          <table id="statsTable">
+            <thead><tr><th></th><th id="tAShort">A</th><th id="tBShort">B</th></tr></thead>
+            <tbody>
+              <tr><td class="muted">xG</td><td id="xgA">0.00</td><td id="xgB">0.00</td></tr>
+              <tr><td class="muted">Şut</td><td id="shotsA">0</td><td id="shotsB">0</td></tr>
+              <tr><td class="muted">İsabet</td><td id="onTargetA">0</td><td id="onTargetB">0</td></tr>
+              <tr><td class="muted">Sahip</td><td id="posA">50%</td><td id="posB">50%</td></tr>
+              <tr><td class="muted">Korner</td><td id="cornersA">0</td><td id="cornersB">0</td></tr>
+              <tr><td class="muted">Sarı</td><td id="yellowsA">0</td><td id="yellowsB">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div style="margin-top:12px" class="muted">
+    Not: Bu sürümde 20 lig ve ~400 takım dosyaya gömülü olarak geliyor. Takımları hızlı yerleştirmek için lig listesinden seçim yap.
+  </div>
+</div>
+
+<script>
+/* === ÖN YÜKLÜ 20 LİG / 400 TAKIM (name + strength) ===
+   Veri burada doğrudan gömülüdür. */
+const LOADED_LEAGUES = [
+  {"league":"England - Premier League","teams":[
+    {"name":"Manchester City","strength":94},{"name":"Liverpool","strength":92},{"name":"Arsenal","strength":90},
+    {"name":"Manchester United","strength":87},{"name":"Chelsea","strength":86},{"name":"Tottenham Hotspur","strength":85},
+    {"name":"Newcastle United","strength":82},{"name":"Aston Villa","strength":78},{"name":"West Ham United","strength":76},
+    {"name":"Everton","strength":74},{"name":"Leeds United","strength":72},{"name":"Wolverhampton Wanderers","strength":73},
+    {"name":"Southampton","strength":70},{"name":"Crystal Palace","strength":69},{"name":"Brighton & Hove Albion","strength":71},
+    {"name":"Brentford","strength":68},{"name":"Fulham","strength":67},{"name":"Bournemouth","strength":66},
+    {"name":"Nott'm Forest","strength":62},{"name":"Sheffield United","strength":60}
+  ]},
+  {"league":"Spain - La Liga","teams":[
+    {"name":"Real Madrid","strength":94},{"name":"FC Barcelona","strength":93},{"name":"Atletico Madrid","strength":88},
+    {"name":"Sevilla","strength":83},{"name":"Real Sociedad","strength":80},{"name":"Villarreal","strength":79},
+    {"name":"Real Betis","strength":78},{"name":"Valencia","strength":76},{"name":"Athletic Club","strength":81},
+    {"name":"Granada","strength":68},{"name":"Celta Vigo","strength":70},{"name":"Mallorca","strength":66},
+    {"name":"Osasuna","strength":65},{"name":"Getafe","strength":64},{"name":"Espanyol","strength":63},
+    {"name":"Almeria","strength":62},{"name":"Cadiz","strength":61},{"name":"Rayo Vallecano","strength":67},
+    {"name":"Cádiz","strength":61},{"name":"Girona","strength":69}
+  ]},
+  {"league":"Italy - Serie A","teams":[
+    {"name":"Juventus","strength":88},{"name":"Inter Milan","strength":89},{"name":"AC Milan","strength":87},
+    {"name":"Napoli","strength":90},{"name":"AS Roma","strength":84},{"name":"Atalanta","strength":83},
+    {"name":"Lazio","strength":80},{"name":"Fiorentina","strength":77},{"name":"Torino","strength":73},
+    {"name":"Sassuolo","strength":72},{"name":"Bologna","strength":71},{"name":"Udinese","strength":70},
+    {"name":"Empoli","strength":68},{"name":"Monza","strength":66},{"name":"Hellas Verona","strength":65},
+    {"name":"Sampdoria","strength":64},{"name":"Cagliari","strength":63},{"name":"Genoa","strength":67},
+    {"name":"Lecce","strength":62},{"name":"Parma","strength":60}
+  ]},
+  {"league":"Germany - Bundesliga","teams":[
+    {"name":"Bayern Munich","strength":95},{"name":"Borussia Dortmund","strength":89},{"name":"RB Leipzig","strength":84},
+    {"name":"Bayer Leverkusen","strength":85},{"name":"Borussia M'gladbach","strength":76},{"name":"Schalke 04","strength":68},
+    {"name":"Eintracht Frankfurt","strength":80},{"name":"VfL Wolfsburg","strength":78},{"name":"VfB Stuttgart","strength":75},
+    {"name":"1. FC Köln","strength":72},{"name":"Werder Bremen","strength":70},{"name":"Hoffenheim","strength":73},
+    {"name":"FC Augsburg","strength":66},{"name":"Hertha BSC","strength":65},{"name":"Mainz 05","strength":69},
+    {"name":"FC Union Berlin","strength":77},{"name":"Holstein Kiel","strength":64},{"name":"FC Heidenheim","strength":63},
+    {"name":"Fortuna Düsseldorf","strength":62},{"name":"St. Pauli","strength":61}
+  ]},
+  {"league":"France - Ligue 1","teams":[
+    {"name":"Paris Saint-Germain","strength":94},{"name":"Marseille","strength":83},{"name":"Monaco","strength":82},
+    {"name":"Lyon","strength":81},{"name":"Lille","strength":79},{"name":"Rennes","strength":78},
+    {"name":"Nice","strength":76},{"name":"Lens","strength":75},{"name":"Bordeaux","strength":70},
+    {"name":"Nantes","strength":72},{"name":"Montpellier","strength":68},{"name":"Strasbourg","strength":67},
+    {"name":"Metz","strength":65},{"name":"Toulouse","strength":66},{"name":"Saint-Étienne","strength":64},
+    {"name":"Angers","strength":62},{"name":"Reims","strength":69},{"name":"Brest","strength":63},
+    {"name":"Bastia","strength":60},{"name":"Dijon","strength":59}
+  ]},
+  {"league":"Portugal - Primeira Liga","teams":[
+    {"name":"Benfica","strength":88},{"name":"Porto","strength":87},{"name":"Sporting CP","strength":86},
+    {"name":"Braga","strength":79},{"name":"Vitória SC","strength":72},{"name":"Boavista","strength":68},
+    {"name":"Moreirense","strength":65},{"name":"Gil Vicente","strength":64},{"name":"Estoril","strength":63},
+    {"name":"Santa Clara","strength":62},{"name":"Famalicão","strength":66},{"name":"Marítimo","strength":61},
+    {"name":"Tondela","strength":58},{"name":"Nacional","strength":57},{"name":"Portimonense","strength":59},
+    {"name":"Paços Ferreira","strength":60},{"name":"Chaves","strength":56},{"name":"Casa Pia","strength":55},
+    {"name":"Arouca","strength":62},{"name":"Leixões","strength":54}
+  ]},
+  {"league":"Netherlands - Eredivisie","teams":[
+    {"name":"Ajax","strength":87},{"name":"PSV Eindhoven","strength":85},{"name":"Feyenoord","strength":84},
+    {"name":"AZ Alkmaar","strength":78},{"name":"Twente","strength":73},{"name":"Vitesse","strength":72},
+    {"name":"FC Utrecht","strength":71},{"name":"Heerenveen","strength":68},{"name":"Sparta Rotterdam","strength":66},
+    {"name":"Groningen","strength":65},{"name":"RKC Waalwijk","strength":62},{"name":"Excelsior","strength":60},
+    {"name":"NEC Nijmegen","strength":64},{"name":"Cambuur","strength":59},{"name":"Fortuna Sittard","strength":61},
+    {"name":"Emmen","strength":55},{"name":"Heracles Almelo","strength":63},{"name":"Go Ahead Eagles","strength":58},
+    {"name":"PEC Zwolle","strength":56},{"name":"De Graafschap","strength":54}
+  ]},
+  {"league":"Belgium - Pro League","teams":[
+    {"name":"Club Brugge","strength":82},{"name":"RSC Anderlecht","strength":79},{"name":"KRC Genk","strength":78},
+    {"name":"Standard Liège","strength":74},{"name":"Gent","strength":76},{"name":"Union SG","strength":73},
+    {"name":"Charleroi","strength":70},{"name":"Cercle Brugge","strength":68},{"name":"Oostende","strength":64},
+    {"name":"Kortrijk","strength":63},{"name":"Sint-Truiden","strength":62},{"name":"Westerlo","strength":61},
+    {"name":"Mechelen","strength":65},{"name":"St. Truiden","strength":62},{"name":"KV Mechelen","strength":65},
+    {"name":"Evergem","strength":55},{"name":"Tubize","strength":54},{"name":"Lommel","strength":58},
+    {"name":"Genootschap","strength":53},{"name":"Antwerp","strength":75}
+  ]},
+  {"league":"Turkey - Süper Lig","teams":[
+    {"name":"Galatasaray","strength":85},{"name":"Fenerbahçe","strength":84},{"name":"Beşiktaş","strength":83},
+    {"name":"Trabzonspor","strength":80},{"name":"İstanbul Başakşehir","strength":76},{"name":"Sivasspor","strength":71},
+    {"name":"Konyaspor","strength":70},{"name":"Göztepe","strength":68},{"name":"Kasımpaşa","strength":66},
+    {"name":"Antalyaspor","strength":67},{"name":"Alanyaspor","strength":69},{"name":"Gençlerbirliği","strength":63},
+    {"name":"Ankaragücü","strength":62},{"name":"Hatayspor","strength":61},{"name":"Rizespor","strength":60},
+    {"name":"Kayserispor","strength":59},{"name":"Çaykur Rizespor","strength":60},{"name":"Samsunspor","strength":58},
+    {"name":"Adana Demirspor","strength":72},{"name":"Bursaspor","strength":64}
+  ]},
+  {"league":"Mexico - Liga MX","teams":[
+    {"name":"Club América","strength":86},{"name":"Chivas Guadalajara","strength":82},{"name":"Cruz Azul","strength":79},
+    {"name":"Tigres UANL","strength":84},{"name":"Monterrey","strength":83},{"name":"Pumas UNAM","strength":78},
+    {"name":"Santos Laguna","strength":76},{"name":"León","strength":77},{"name":"Toluca","strength":74},
+    {"name":"Necaxa","strength":68},{"name":"Atlas","strength":72},{"name":"Pachuca","strength":73},
+    {"name":"Querétaro","strength":65},{"name":"Mazatlán","strength":62},{"name":"Juárez","strength":60},
+    {"name":"Tijuana","strength":67},{"name":"Atlético San Luis","strength":61},{"name":"América Mineiro","strength":55},
+    {"name":"Morelia","strength":59},{"name":"Atlante","strength":58}
+  ]},
+  {"league":"USA - MLS","teams":[
+    {"name":"LA Galaxy","strength":78},{"name":"Atlanta United","strength":76},{"name":"Seattle Sounders","strength":80},
+    {"name":"Portland Timbers","strength":75},{"name":"NYCFC","strength":77},{"name":"Los Angeles FC","strength":82},
+    {"name":"Inter Miami","strength":74},{"name":"Toronto FC","strength":70},{"name":"CF Montréal","strength":68},
+    {"name":"FC Cincinnati","strength":69},{"name":"Columbus Crew","strength":71},{"name":"Sporting Kansas City","strength":72},
+    {"name":"Houston Dynamo","strength":67},{"name":"New England Revolution","strength":73},{"name":"Orlando City","strength":66},
+    {"name":"Real Salt Lake","strength":65},{"name":"D.C. United","strength":63},{"name":"Vancouver Whitecaps","strength":64},
+    {"name":"Charlotte FC","strength":60},{"name":"Nashville SC","strength":62}
+  ]},
+  {"league":"Brazil - Serie A","teams":[
+    {"name":"Flamengo","strength":86},{"name":"Palmeiras","strength":85},{"name":"Corinthians","strength":81},
+    {"name":"São Paulo","strength":80},{"name":"Santos","strength":78},{"name":"Grêmio","strength":77},
+    {"name":"Internacional","strength":79},{"name":"Atlético Mineiro","strength":82},{"name":"Fluminense","strength":80},
+    {"name":"Botafogo","strength":74},{"name":"Ceará","strength":69},{"name":"Vasco da Gama","strength":68},
+    {"name":"Bahia","strength":67},{"name":"Fortaleza","strength":70},{"name":"Sport Recife","strength":65},
+    {"name":"Atlético Goianiense","strength":63},{"name":"Goiás","strength":64},{"name":"Red Bull Bragantino","strength":76},
+    {"name":"Coritiba","strength":61},{"name":"Avaí","strength":58}
+  ]},
+  {"league":"Argentina - Primera División","teams":[
+    {"name":"Boca Juniors","strength":88},{"name":"River Plate","strength":89},{"name":"Racing Club","strength":80},
+    {"name":"Independiente","strength":78},{"name":"San Lorenzo","strength":75},{"name":"Vélez Sársfield","strength":74},
+    {"name":"Estudiantes","strength":76},{"name":"Newell's Old Boys","strength":72},{"name":"Rosario Central","strength":71},
+    {"name":"Gimnasia La Plata","strength":68},{"name":"Argentinos Juniors","strength":70},{"name":"Huracán","strength":66},
+    {"name":"Lanús","strength":69},{"name":"Talleres","strength":73},{"name":"Colón","strength":67},
+    {"name":"Atlético Tucumán","strength":65},{"name":"Defensa y Justicia","strength":64},{"name":"Godoy Cruz","strength":62},
+    {"name":"Patronato","strength":59},{"name":"Banfield","strength":63}
+  ]},
+  {"league":"Scotland - Premiership","teams":[
+    {"name":"Celtic","strength":84},{"name":"Rangers","strength":83},{"name":"Aberdeen","strength":72},
+    {"name":"Hearts","strength":70},{"name":"Hibernian","strength":69},{"name":"St. Mirren","strength":64},
+    {"name":"Kilmarnock","strength":63},{"name":"Dundee United","strength":62},{"name":"Motherwell","strength":61},
+    {"name":"St Johnstone","strength":60},{"name":"Ross County","strength":59},{"name":"Hamilton Academical","strength":55},
+    {"name":"Partick Thistle","strength":56},{"name":"Falkirk","strength":54},{"name":"Queen of the South","strength":53},
+    {"name":"Dunfermline Athletic","strength":58},{"name":"Ayr United","strength":57},{"name":"Greenock Morton","strength":52},
+    {"name":"Queen's Park","strength":51},{"name":"Alloa Athletic","strength":50}
+  ]},
+  {"league":"Austria - Bundesliga","teams":[
+    {"name":"Red Bull Salzburg","strength":86},{"name":"Rapid Wien","strength":78},{"name":"LASK","strength":74},
+    {"name":"Sturm Graz","strength":73},{"name":"Austria Wien","strength":72},{"name":"Wolfsberger AC","strength":68},
+    {"name":"Mattersburg","strength":60},{"name":"Admira Wacker","strength":61},{"name":"Hartberg","strength":62},
+    {"name":"Ried","strength":65},{"name":"SV Ried","strength":63},{"name":"Austria Lustenau","strength":59},
+    {"name":"GAK","strength":55},{"name":"St. Pölten","strength":56},{"name":"FAC Wien","strength":54},
+    {"name":"Horn","strength":52},{"name":"Kapfenberg","strength":51},{"name":"Blau-Weiß Linz","strength":53},
+    {"name":"Wacker Innsbruck","strength":50},{"name":"Grazer","strength":58}
+  ]},
+  {"league":"Switzerland - Super League","teams":[
+    {"name":"FC Basel","strength":80},{"name":"Young Boys","strength":82},{"name":"FC Zurich","strength":76},
+    {"name":"St. Gallen","strength":71},{"name":"Servette","strength":72},{"name":"FC Lugano","strength":68},
+    {"name":"Thun","strength":60},{"name":"Sion","strength":64},{"name":"Grasshopper Club","strength":69},
+    {"name":"Lausanne-Sport","strength":63},{"name":"Winterthur","strength":58},{"name":"Yverdon","strength":55},
+    {"name":"Chiasso","strength":50},{"name":"Aarau","strength":57},{"name":"Wil","strength":54},
+    {"name":"Stade Nyonnais","strength":53},{"name":"FC Schaffhausen","strength":52},{"name":"Kriens","strength":51},
+    {"name":"Bellinzona","strength":49},{"name":"Neuchâtel Xamax","strength":59}
+  ]},
+  {"league":"Greece - Super League","teams":[
+    {"name":"Olympiacos","strength":83},{"name":"Panathinaikos","strength":79},{"name":"AEK Athens","strength":78},
+    {"name":"PAOK","strength":80},{"name":"Aris Thessaloniki","strength":72},{"name":"Atromitos","strength":65},
+    {"name":"Volos","strength":63},{"name":"Lamia","strength":60},{"name":"OFI Crete","strength":66},
+    {"name":"Panetolikos","strength":61},{"name":"Asteras Tripolis","strength":64},{"name":"Xanthi","strength":58},
+    {"name":"Apollon Smyrnis","strength":57},{"name":"PAS Giannina","strength":62},{"name":"Niki Volos","strength":55},
+    {"name":"Iraklis","strength":54},{"name":"Kalamata","strength":53},{"name":"Ionikos","strength":56},
+    {"name":"Levadiakos","strength":52},{"name":"Kerkyra","strength":51}
+  ]},
+  {"league":"Japan - J1 League","teams":[
+    {"name":"Kawasaki Frontale","strength":80},{"name":"FC Tokyo","strength":76},{"name":"Yokohama F. Marinos","strength":78},
+    {"name":"Urawa Red Diamonds","strength":79},{"name":"Gamba Osaka","strength":75},{"name":"Cerezo Osaka","strength":73},
+    {"name":"Kashima Antlers","strength":77},{"name":"Sanfrecce Hiroshima","strength":74},{"name":"Nagoya Grampus","strength":72},
+    {"name":"Vissel Kobe","strength":81},{"name":"Shimizu S-Pulse","strength":67},{"name":"Sagan Tosu","strength":66},
+    {"name":"Oita Trinita","strength":65},{"name":"Vegalta Sendai","strength":63},{"name":"Kashiwa Reysol","strength":70},
+    {"name":"Avispa Fukuoka","strength":62},{"name":"Júbilo Iwata","strength":64},{"name":"Tokushima Vortis","strength":58},
+    {"name":"Matsumoto Yamaga","strength":55},{"name":"Fagiano Okayama","strength":54}
+  ]},
+  {"league":"South Korea - K League 1","teams":[
+    {"name":"Jeonbuk Hyundai Motors","strength":80},{"name":"Ulsan Hyundai","strength":79},{"name":"FC Seoul","strength":75},
+    {"name":"Suwon Samsung Bluewings","strength":76},{"name":"Pohang Steelers","strength":74},{"name":"Daegu FC","strength":70},
+    {"name":"Gangwon FC","strength":68},{"name":"Incheon United","strength":66},{"name":"Gwangju FC","strength":62},
+    {"name":"Seongnam FC","strength":63},{"name":"Jeju United","strength":69},{"name":"Sangju Sangmu","strength":60},
+    {"name":"Bucheon FC","strength":58},{"name":"Anyang","strength":57},{"name":"Chungnam Asan","strength":55},
+    {"name":"Gyeongnam FC","strength":56},{"name":"Daejeon Hana Citizen","strength":54},{"name":"FC Anyang","strength":53},
+    {"name":"Ansan Greeners","strength":51},{"name":"Jeonnam Dragons","strength":50}
+  ]},
+  {"league":"Colombia - Categoría Primera A","teams":[
+    {"name":"Atlético Nacional","strength":80},{"name":"Millonarios","strength":78},{"name":"Independiente Medellín","strength":74},
+    {"name":"América de Cali","strength":76},{"name":"Deportivo Cali","strength":75},{"name":"Junior","strength":77},
+    {"name":"Once Caldas","strength":70},{"name":"Santa Fe","strength":73},{"name":"La Equidad","strength":65},
+    {"name":"Deportes Tolima","strength":72},{"name":"Atlético Bucaramanga","strength":63},{"name":"Patriotas","strength":60},
+    {"name":"Envigado","strength":61},{"name":"Boyacá Chicó","strength":58},{"name":"Unión Magdalena","strength":56},
+    {"name":"Cúcuta Deportivo","strength":55},{"name":"Águilas Doradas","strength":59},{"name":"Águilas","strength":54},
+    {"name":"Deportivo Pasto","strength":62},{"name":"Jaguares de Córdoba","strength":52}
+  ]}
+];
+
+/* --- UI helpers and initialization --- */
+function el(id){return document.getElementById(id)}
+const leagueSelect = el('leagueSelect');
+const leagueList = el('leagueList');
+const selectedTeams = el('selectedTeams');
+const filterInput = el('filterInput');
+const slotSelect = el('slotSelect');
+
+function populateLeagueSelect(){
+  leagueSelect.innerHTML = '<option value="">-- Ligleri Seç --</option>';
+  LOADED_LEAGUES.forEach((l, idx) => {
+    const opt = document.createElement('option');
+    opt.value = idx;
+    opt.textContent = l.league + ' (' + l.teams.length + ' takım)';
+    leagueSelect.appendChild(opt);
+  });
+  renderLeagueList();
+}
+function renderLeagueList(){
+  leagueList.innerHTML = '';
+  LOADED_LEAGUES.forEach((l, idx) => {
+    const wrap = document.createElement('div');
+    wrap.style.padding = '6px 4px';
+    wrap.style.borderBottom = '1px solid rgba(255,255,255,0.02)';
+    const title = document.createElement('div');
+    title.style.fontWeight='600';
+    title.textContent = l.league + ` (${l.teams.length})`;
+    wrap.appendChild(title);
+    const btnRow = document.createElement('div');
+    btnRow.style.marginTop='6px';
+    const viewBtn = document.createElement('button');
+    viewBtn.textContent = 'Takımları Gör';
+    viewBtn.onclick = ()=> { leagueSelect.value = idx; showTeamsForLeague(idx); };
+    btnRow.appendChild(viewBtn);
+    const fillHomeBtn = document.createElement('button');
+    fillHomeBtn.textContent = 'Ev olarak yerleştir';
+    fillHomeBtn.style.marginLeft='8px';
+    fillHomeBtn.onclick = ()=> { fillTeamFromLeague(idx,'home'); };
+    btnRow.appendChild(fillHomeBtn);
+    const fillAwayBtn = document.createElement('button');
+    fillAwayBtn.textContent = 'Deplasman olarak yerleştir';
+    fillAwayBtn.style.marginLeft='8px';
+    fillAwayBtn.onclick = ()=> { fillTeamFromLeague(idx,'away'); };
+    btnRow.appendChild(fillAwayBtn);
+    wrap.appendChild(btnRow);
+    leagueList.appendChild(wrap);
+  });
+}
+
+function showTeamsForLeague(idx){
+  selectedTeams.innerHTML = '';
+  const lig = LOADED_LEAGUES[idx];
+  if(!lig) return;
+  const q = filterInput.value.trim().toLowerCase();
+  const filtered = lig.teams.filter(t => {
+    const name = typeof t === 'string' ? t : t.name;
+    return !q || name.toLowerCase().includes(q);
+  });
+  filtered.forEach(t => {
+    const row = document.createElement('div');
+    row.style.display='flex'; row.style.justifyContent='space-between'; row.style.padding='4px 0';
+    const name = document.createElement('div'); name.textContent = (typeof t === 'string' ? t : t.name);
+    const meta = document.createElement('div'); meta.style.opacity='0.9';
+    const str = typeof t === 'string' ? '-': (t.strength || '-');
+    meta.textContent = `Güç: ${str}`;
+    row.appendChild(name); row.appendChild(meta);
+    selectedTeams.appendChild(row);
+  });
+}
+
+function fillTeamFromLeague(idx, target){
+  const lig = LOADED_LEAGUES[idx];
+  if(!lig) return;
+  let teams = lig.teams.map(t => typeof t === 'string' ? {name:t} : t);
+  if(teams.length > 2){
+    const withStr = teams.filter(t=>t.strength).sort((a,b)=> (b.strength||50)-(a.strength||50));
+    if(withStr.length >= 2) teams = [withStr[0], withStr[1]];
+    else teams = [teams[Math.floor(Math.random()*teams.length)], teams[Math.floor(Math.random()*teams.length)]];
+  }
+  const a = teams[0] || {name:'Team A', strength:60};
+  const b = teams[1] || {name:'Team B', strength:55};
+  if(target === 'home' || target==='both'){
+    el('teamAName').value = a.name;
+    el('strengthA').value = a.strength || autoStrengthForLeague(idx);
+  }
+  if(target === 'away' || target==='both'){
+    el('teamBName').value = b.name;
+    el('strengthB').value = b.strength || autoStrengthForLeague(idx);
+  }
+}
+
+function autoStrengthForLeague(idx){
+  const ligName = LOADED_LEAGUES[idx].league.toLowerCase();
+  const euroTop = ['premier league','la liga','serie a','bundesliga','ligue','uefa'];
+  if(euroTop.some(s=>ligName.includes(s))) return 78 + Math.floor(Math.random()*12);
+  if(ligName.includes('championship') || ligName.includes('segunda')) return 65 + Math.floor(Math.random()*12);
+  if(ligName.includes('mls') || ligName.includes('serie a') && ligName.includes('brazil')) return 68 + Math.floor(Math.random()*10);
+  return 55 + Math.floor(Math.random()*28);
+}
+
+/* --- Basit simülatör (hızlı) --- */
+function resetUI(){
+  el('commentary').innerHTML='';
+  el('scoreboard').textContent='0 - 0';
+  el('clock').textContent="0'";
+  ['xgA','xgB','shotsA','shotsB','onTargetA','onTargetB'].forEach(id=>{ if(el(id)) el(id).textContent = (id.startsWith('xg')?'0.00':'0'); });
+}
+resetUI();
+
+function addComment(min,txt){
+  const d = document.createElement('div'); d.style.padding='6px 0'; d.innerHTML = `<strong>[${min}']</strong> ${txt}`;
+  el('commentary').prepend(d);
+}
+
+function simulateSimple(opts){
+  resetUI();
+  addComment(0, `${opts.teamA} ile ${opts.teamB} maça başlıyor.`);
+  el('fixture').textContent = `${opts.teamA} vs ${opts.teamB}`;
+  let rng = Math.random;
+  if(opts.seed){
+    let s = 0;
+    for(let i=0;i<opts.seed.length;i++) s = (s*31 + opts.seed.charCodeAt(i))>>>0;
+    rng = (function(a){ return function(){ var t = a += 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; } })(s||1);
+  }
+  const minutes = 90;
+  let goalsA=0, goalsB=0, xgA=0, xgB=0, shotsA=0, shotsB=0;
+  for(let m=1;m<=minutes;m++){
+    const pA = clamp((Number(opts.strengthA)+ (Number(opts.tacticA)||0))/200, 0.02, 0.6);
+    const pB = clamp((Number(opts.strengthB)+ (Number(opts.tacticB)||0))/200, 0.02, 0.6);
+    if(rng() < pA*0.06){
+      const shotXG = Math.min(0.8, 0.06 + rng()*0.25 + (opts.strengthA-50)/120 );
+      shotsA++; xgA+=shotXG;
+      if(rng() < shotXG){ goalsA++; addComment(m, `${opts.teamA} GOL! (${(shotXG).toFixed(2)} xG)`); }
+    }
+    if(rng() < pB*0.06){
+      const shotXG = Math.min(0.8, 0.06 + rng()*0.25 + (opts.strengthB-50)/120 );
+      shotsB++; xgB+=shotXG;
+      if(rng() < shotXG){ goalsB++; addComment(m, `${opts.teamB} GOL! (${(shotXG).toFixed(2)} xG)`); }
+    }
+    if(m%10 === 0) {
+      el('scoreboard').textContent = `${goalsA} - ${goalsB}`; el('clock').textContent = `${m}'`;
+      if(el('xgA')) el('xgA').textContent = xgA.toFixed(2);
+      if(el('xgB')) el('xgB').textContent = xgB.toFixed(2);
+      if(el('shotsA')) el('shotsA').textContent = shotsA;
+      if(el('shotsB')) el('shotsB').textContent = shotsB;
+    }
+  }
+  el('scoreboard').textContent = `${goalsA} - ${goalsB}`; el('clock').textContent = `90'`;
+  if(el('xgA')) el('xgA').textContent = xgA.toFixed(2);
+  if(el('xgB')) el('xgB').textContent = xgB.toFixed(2);
+  if(el('shotsA')) el('shotsA').textContent = shotsA;
+  if(el('shotsB')) el('shotsB').textContent = shotsB;
+  addComment(90, `Maç bitti: ${opts.teamA} ${goalsA} - ${goalsB} ${opts.teamB}`);
+  const report = `${opts.teamA} ${goalsA} - ${goalsB} ${opts.teamB}\nŞut: ${shotsA}-${shotsB}\nxG: ${xgA.toFixed(2)} - ${xgB.toFixed(2)}`;
+  el('reportBtn').dataset.report = report;
+}
+
+/* UI event bindings */
+el('startBtn').addEventListener('click', ()=>{
+  const opts = {
+    teamA: el('teamAName').value||'Team A',
+    teamB: el('teamBName').value||'Team B',
+    strengthA: el('strengthA').value||60,
+    strengthB: el('strengthB').value||60,
+    tacticA: 0,
+    tacticB: 0,
+    seed: el('seed').value||''
+  };
+  el('startBtn').disabled = true;
+  try{ simulateSimple(opts); }catch(err){ alert('Simülasyon hatası: ' + err.message); }
+  el('startBtn').disabled = false;
+});
+
+el('resetBtn').addEventListener('click', ()=>{
+  el('teamAName').value = 'Manchester City';
+  el('teamBName').value = 'Real Madrid';
+  el('strengthA').value = 85;
+  el('strengthB').value = 83;
+  resetUI();
+});
+
+el('reportBtn').addEventListener('click', ()=>{
+  const rep = el('reportBtn').dataset.report;
+  if(!rep) return alert('Önce bir maç simüle et.');
+  const blob = new Blob([rep], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'match_report.txt'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+leagueSelect.addEventListener('change', (e)=>{
+  const v = e.target.value;
+  if(v === ''){ selectedTeams.innerHTML=''; return; }
+  showTeamsForLeague(Number(v));
+});
+filterInput.addEventListener('input', ()=>{
+  const idx = leagueSelect.value;
+  if(idx !== '') showTeamsForLeague(Number(idx));
+});
+
+/* Utility functions */
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+/* init */
+populateLeagueSelect();
+
+</script>
+</body>
+</html>
